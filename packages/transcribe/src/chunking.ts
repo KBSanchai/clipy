@@ -272,7 +272,7 @@ export interface TimedWord {
   text: string;
 }
 
-const SENTENCE_END = /[.!?。！？…]["')\]\\u201D\\u2019」』】）］｝]*$/u;
+const SENTENCE_END = /[.!?。！？…]["')\]\u201D\u2019」』】）］｝]*$/u;
 
 /**
  * Group words into readable segments: break at a sentence end once a segment
