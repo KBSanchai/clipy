@@ -32,6 +32,12 @@ function assertTiles(plan: ChunkPlan[], total: number, maxSec: number) {
 }
 
 describe("parseSilencedetectOutput", () => {
+  it("reads timestamps in exponent notation", () => {
+    expect(parseSilencedetectOutput("silence_start: 1.5e-05\nsilence_end: 2.5e+00 | silence_duration: 2.499985")).toEqual([
+      { startSec: 0.000015, endSec: 2.5 },
+    ]);
+  });
+
   it("reads spans and closes one left open at the end", () => {
     const out = [
       "[silencedetect @ 0x1] silence_start: 1.5",
@@ -203,6 +209,15 @@ describe("grouping", () => {
     const fromB = tokensInCore(b, [" one", " two", " three"], [128 - 127.5, 129.5 - 127.5, 131 - 127.5]);
     expect(fromA).toEqual([{ token: " one", t: 128 }, { token: " two", t: 129.5 }]);
     expect(fromB).toEqual([{ token: " three", t: 131 }]);
+  });
+
+  it.each(["done.”", "wait…", "「終わり。」"])("recognises sentence endings in %s", (ending) => {
+    const words = [
+      { start: 0, end: 1, text: "A few words" },
+      { start: 1, end: 3.2, text: ending },
+      { start: 3.3, end: 4, text: "Next sentence" },
+    ];
+    expect(groupWordsIntoSegments(words)).toHaveLength(2);
   });
 
   it("groups words at sentence ends and pauses", () => {
