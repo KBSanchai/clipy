@@ -17,8 +17,9 @@ export interface SilenceSpan {
   endSec: number;
 }
 
-const START_RE = /silence_start:\s*(-?[0-9.]+)/;
-const END_RE = /silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)/;
+const FFMPEG_NUMBER = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+const START_RE = new RegExp(`silence_start:\\s*(${FFMPEG_NUMBER})`);
+const END_RE = new RegExp(`silence_end:\\s*(${FFMPEG_NUMBER})\\s*\\|\\s*silence_duration:\\s*(${FFMPEG_NUMBER})`);
 
 /**
  * Parse ffmpeg `silencedetect` stderr. A silence still open at the end of the
@@ -271,7 +272,7 @@ export interface TimedWord {
   text: string;
 }
 
-const SENTENCE_END = /[.!?。！？]["')\]]*$/;
+const SENTENCE_END = /[.!?。！？…]["')\]\\u201D\\u2019」』】）］｝]*$/u;
 
 /**
  * Group words into readable segments: break at a sentence end once a segment
