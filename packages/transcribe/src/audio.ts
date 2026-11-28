@@ -164,6 +164,13 @@ export async function readWavInfo(path: string): Promise<WavInfo> {
       const len = head.readUInt32LE(pos + 4);
       const body = pos + 8;
       if (id === "fmt ") {
+        if (len < 16 || body + 16 > head.length) {
+          throw new Error(`${path} has an invalid WAV fmt chunk`);
+        }
+        const formatTag = head.readUInt16LE(body);
+        if (formatTag !== 1) {
+          throw new Error(`${path} uses an unsupported WAV encoding (format tag ${formatTag}); only PCM is supported`);
+        }
         fmt = {
           channels: head.readUInt16LE(body + 2),
           sampleRate: head.readUInt32LE(body + 4),
@@ -171,6 +178,9 @@ export async function readWavInfo(path: string): Promise<WavInfo> {
         };
       } else if (id === "data") {
         if (!fmt) break;
+        if (fmt.channels < 1 || fmt.sampleRate < 1 || fmt.bits < 1 || fmt.bits % 8 !== 0) {
+          throw new Error(`${path} has invalid PCM format details`);
+        }
         // A streamed WAV can carry a placeholder length; trust the file size.
         const dataBytes = Math.min(len, size - body);
         const bytesPerSec = fmt.sampleRate * fmt.channels * (fmt.bits / 8);
