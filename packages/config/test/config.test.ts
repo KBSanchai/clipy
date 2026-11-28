@@ -232,6 +232,13 @@ describe("transcription presets", () => {
     });
   });
 
+  it("rejects a base URL override for a saved non-OpenAI transcription provider", () => {
+    saveConfig({ transcription: { kind: "deepgram", apiKey: "secret-key", model: "nova-3" } }, env);
+    const error = errorOf(() => loadConfig({ ...env, CLIPY_TRANSCRIBE_BASE_URL: "http://127.0.0.1:8000/v1" }));
+    expect(error.message).toMatch(/CLIPY_TRANSCRIBE_BASE_URL only applies.*deepgram/);
+    expect(error.message).not.toContain("secret-key");
+  });
+
   it("picks the multilingual local model", () => {
     saveConfig({ transcription: { kind: "local", model: "multilingual" } }, env);
     expect(loadConfig(env).transcription).toEqual({ kind: "local", model: "multilingual" });
