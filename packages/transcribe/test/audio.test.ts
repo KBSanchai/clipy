@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { detectSilences, extractAudio, readWavInfo, readWavSlice } from "../src/audio.js";
+import { detectSilences, extractAudio, readWavInfo, readWavSlice, wavFromPcm } from "../src/audio.js";
 import { transcribe } from "../src/index.js";
 import { tempDir } from "./helpers.js";
 
@@ -28,6 +28,22 @@ beforeAll(() => {
     "-c:a", "aac", gappy,
   ]);
   ff(["-f", "lavfi", "-i", "color=c=red:s=64x64:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", silentVideo]);
+});
+
+describe("readWavInfo", () => {
+  it("rejects WAV encodings other than integer PCM", async () => {
+    const wav = wavFromPcm(Buffer.alloc(320));
+    wav.writeUInt16LE(3, 20); // IEEE float, not PCM
+    const path = join(dir, "unsupported-encoding.wav");
+    writeFileSync(path, wav);
+    await expect(readWavInfo(path)).rejects.toThrow(/unsupported WAV encoding.*format tag 3/i);
+  });
+
+  it("continues to read standard PCM WAV files", async () => {
+    const path = join(dir, "pcm.wav");
+    writeFileSync(path, wavFromPcm(Buffer.alloc(320)));
+    await expect(readWavInfo(path)).resolves.toMatchObject({ sampleRate: 16000, channels: 1, bitsPerSample: 16 });
+  });
 });
 
 describe("extractAudio", () => {
@@ -78,17 +94,26 @@ describe("detectSilences", () => {
 
 describe("transcribe with transcription off", () => {
   it("returns no segments and one gap over the file, and cleans up its temp folder", async () => {
-    const prevTmp = process.env.TMPDIR;
+    const previousTempVars = {
+      TMPDIR: process.env.TMPDIR,
+      TEMP: process.env.TEMP,
+      TMP: process.env.TMP,
+    };
     const scratch = tempDir();
     process.env.TMPDIR = scratch;
+    process.env.TEMP = scratch;
+    process.env.TMP = scratch;
     const stages: string[] = [];
     let r;
     try {
       expect(tmpdir()).toBe(scratch);
       r = await transcribe(video, { kind: "none" }, { onProgress: (p) => stages.push(p.stage) });
     } finally {
-      if (prevTmp === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = prevTmp;
+      for (const key of ["TMPDIR", "TEMP", "TMP"] as const) {
+        const previous = previousTempVars[key];
+        if (previous === undefined) delete process.env[key];
+        else process.env[key] = previous;
+      }
     }
     expect(r.segments).toEqual([]);
     expect(r.engine).toBe("none");
